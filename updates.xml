@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<updates>
+    <update>
+        <name>Task - Article Link Checker</name>
+        <description>Checks the A, B and C links of published articles and sends a private message when a link breaks or redirects.</description>
+        <element>linkchecker</element>
+        <type>plugin</type>
+        <folder>task</folder>
+        <client>site</client>
+        <version>1.3.2</version>
+        <infourl title="Task - Article Link Checker">https://github.com/web-eau-net/plg_task_linkchecker</infourl>
+        <downloads>
+            <downloadurl type="full" format="zip">https://github.com/web-eau-net/plg_task_linkchecker/releases/download/v1.3.2/plg_task_linkchecker_1.3.2.zip</downloadurl>
+        </downloads>
+        <sha256>ecf4c6f9dd940dcf6f16fb6e911cf6a7413e78bd038349101d843124240ea201</sha256>
+        <changelogurl>https://raw.githubusercontent.com/web-eau-net/plg_task_linkchecker/main/changelog.xml</changelogurl>
+        <maintainer>web-eau.net</maintainer>
+        <maintainerurl>https://www.web-eau.net</maintainerurl>
+        <targetplatform name="joomla" version="(4\.4|5|6)\..*"/>
+        <php_minimum>7.4</php_minimum>
+    </update>
+</updates>

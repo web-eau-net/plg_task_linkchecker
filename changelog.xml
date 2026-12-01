@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<changelogs>
+    <changelog>
+        <element>linkchecker</element>
+        <type>plugin</type>
+        <version>1.3.2</version>
+        <addition>
+            <item>Joomla update server: new versions are offered in the extension update manager.</item>
+        </addition>
+        <change>
+            <item>The "Affiliate links that redirect" setting is now empty by default.</item>
+        </change>
+    </changelog>
+</changelogs>
