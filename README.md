@@ -36,11 +36,15 @@ Updates are then offered through the standard Joomla updater.
 | Links per run | 50 | Maximum number of links checked each time the task runs. |
 | Recheck a link at most every (days) | 0 | 0 = every run checks the oldest links. 7 = each link is checked at most once a week. Links awaiting confirmation and changed URLs are always rechecked. |
 | Maximum runtime (seconds) | 45 | The task stops before this limit. Remaining links are checked on the next run. |
-| Timeout per link (seconds) | 10 | |
+| Timeout per link (seconds) | 20 | |
+| Retry when there is no response | Yes | A link that times out is tried again after 2 seconds before it counts as an error. |
+| Pause between two links of the same website (seconds) | 1 | Avoids triggering anti-bot protections. |
+| Ignore language redirects | Yes | /demo/ to /demo/en/ or /demo/index.php/en/ is not reported. |
 | Checks before alert | 3 | Consecutive checks with the same result before an alert is sent. |
 | Report redirects | Yes | |
 | Report recovered links | Yes | |
 | Tolerated HTTP codes | 401,403,429 | Codes treated as valid, comma separated. |
+| Recognise common affiliate links | Yes | iDevAffiliate, Envato, ShareASale, /affiliate/ paths and tracking parameters (aff=, ref=, idev_id=…). Their redirects are not reported unless they end on a homepage. |
 | Affiliate links that redirect | (empty) | Domains or URL prefixes that redirect by design, comma separated, e.g. `1.envato.market`. Their redirects are not reported unless they end on a homepage. |
 | Group to notify | Super Users | Every active (not blocked) member of this group gets the private message. |
 | User agent | A desktop browser | Some websites block requests that do not look like a browser. |

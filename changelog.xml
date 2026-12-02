@@ -3,6 +3,21 @@
     <changelog>
         <element>linkchecker</element>
         <type>plugin</type>
+        <version>1.4.0</version>
+        <addition>
+            <item>Retry after a 2-second pause when a link does not answer.</item>
+            <item>Pause between two links of the same website (1 second by default).</item>
+            <item>Common affiliate links (iDevAffiliate, Envato, /affiliate/ paths, aff= or ref= parameters…) are recognised without any setting.</item>
+            <item>Redirects that only add a language code or index.php are no longer reported.</item>
+        </addition>
+        <change>
+            <item>Requests use HTTP/1.1, which avoids "stream reset by server" errors.</item>
+            <item>Default timeout raised from 10 to 20 seconds.</item>
+        </change>
+    </changelog>
+    <changelog>
+        <element>linkchecker</element>
+        <type>plugin</type>
         <version>1.3.2</version>
         <addition>
             <item>Joomla update server: new versions are offered in the extension update manager.</item>

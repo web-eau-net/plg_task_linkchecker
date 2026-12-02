@@ -67,7 +67,7 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
         $batchSize      = max(1, (int) ($params->batch_size ?? 50));
         $minAgeDays     = max(0, (int) ($params->min_age_days ?? 0));
         $maxRuntime     = max(10, (int) ($params->max_runtime ?? 45));
-        $timeout        = max(2, (int) ($params->timeout ?? 10));
+        $timeout        = max(2, (int) ($params->timeout ?? 20));
         $confirmCount   = max(1, (int) ($params->confirm_count ?? 3));
         $notifyRedirect = (bool) ($params->notify_redirects ?? 1);
         $notifyRecovery = (bool) ($params->notify_recovery ?? 1);
@@ -80,6 +80,14 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
             },
             explode(',', (string) ($params->affiliate_domains ?? ''))
         ));
+        $options        = [
+            'builtin_affiliates' => (bool) ($params->builtin_affiliates ?? 1),
+            'ignore_language'    => (bool) ($params->ignore_language_redirects ?? 1),
+            'retry'              => (bool) ($params->retry ?? 1),
+        ];
+        $hostDelay      = max(0, min(10, (float) ($params->host_delay ?? 1)));
+        $lastHost       = '';
+        $lastTime       = 0.0;
 
         if (!\function_exists('curl_init')) {
             $this->logTask($lang->_('PLG_TASK_LINKCHECKER_LOG_NO_CURL'), 'error');
@@ -195,8 +203,25 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
             $notified = $row->status_id ? (string) $row->notified_status : 'ok';
             $pending  = $row->status_id ? (int) $row->pending_count : 0;
 
-            $result = $this->probe($url, $timeout, $userAgent, $tolerated, $shorteners);
+            // Petite pause entre deux liens du même site, pour ne pas déclencher ses protections anti-robots
+            $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+            if ($hostDelay > 0 && $host === $lastHost) {
+                $wait = $hostDelay - (microtime(true) - $lastTime);
+
+                if ($wait > 0) {
+                    usleep((int) ($wait * 1000000));
+                }
+            }
+
+            // Une nouvelle tentative n'est faite que s'il reste assez de temps
+            $options['deadline'] = $start + $maxRuntime;
+
+            $result = $this->probe($url, $timeout, $userAgent, $tolerated, $shorteners, $options);
             $checked++;
+
+            $lastHost = $host;
+            $lastTime = microtime(true);
 
             $state = $result['status'];
 
@@ -281,13 +306,32 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
      *  - ou le premier saut est permanent (301/308) vers une autre adresse, sauf pour les
      *    domaines de liens courts d'affiliation, qui redirigent par nature.
      *
+     * Pas de réponse (délai dépassé, connexion coupée…) : une seconde tentative est faite
+     * après une courte pause avant de conclure à une erreur.
+     *
      * @return array{status:string, code:int, redirect:string, message:string}
      */
-    private function probe(string $url, int $timeout, string $userAgent, array $tolerated, array $shorteners): array
+    private function probe(string $url, int $timeout, string $userAgent, array $tolerated, array $shorteners, array $options = []): array
     {
         if (!preg_match('#^https?://#i', $url)) {
             return ['status' => 'error', 'code' => 0, 'redirect' => '', 'message' => 'Invalid URL'];
         }
+
+        $result = $this->probeOnce($url, $timeout, $userAgent, $tolerated, $shorteners, $options);
+
+        $deadline = (float) ($options['deadline'] ?? 0);
+        $enough   = !$deadline || (microtime(true) + 2 + $timeout) < $deadline;
+
+        if ($result['status'] === 'error' && $result['code'] === 0 && !empty($options['retry']) && $enough) {
+            sleep(2);
+            $result = $this->probeOnce($url, $timeout, $userAgent, $tolerated, $shorteners, $options);
+        }
+
+        return $result;
+    }
+
+    private function probeOnce(string $url, int $timeout, string $userAgent, array $tolerated, array $shorteners, array $options): array
+    {
 
         $current   = $url;
         $firstCode = 0;
@@ -295,7 +339,8 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
 
         while (true) {
             // HEAD d'abord, GET si le serveur refuse HEAD ou répond une erreur
-            $hop = $this->request($current, $timeout, $userAgent, true);
+            // Délai court pour HEAD : certains serveurs ne répondent qu'aux requêtes GET
+            $hop = $this->request($current, min($timeout, 10), $userAgent, true);
 
             if ($hop['code'] === 0 || $hop['code'] >= 400) {
                 $hop = $this->request($current, $timeout, $userAgent, false);
@@ -333,18 +378,20 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
         if ($hops) {
             $origPath  = trim((string) parse_url($url, PHP_URL_PATH), '/');
             $finalPath = trim((string) parse_url($final, PHP_URL_PATH), '/');
-            $host      = strtolower((string) parse_url($url, PHP_URL_HOST));
+            $affiliate = $this->isShortener($url, $shorteners)
+                || (!empty($options['builtin_affiliates']) && $this->isAffiliate($url));
 
             // Produit retiré renvoyé vers la page d'accueil
-            if ($finalPath === '' && ($origPath !== '' || $this->isShortener($url, $shorteners))) {
+            if ($finalPath === '' && ($origPath !== '' || $affiliate)) {
                 return ['status' => 'redirect', 'code' => $firstCode] + $base;
             }
 
             // Redirection permanente d'un lien direct
             if (
                 \in_array($firstCode, [301, 308], true)
-                && !$this->isShortener($url, $shorteners)
+                && !$affiliate
                 && $this->normalise($url) !== $this->normalise($final)
+                && !(!empty($options['ignore_language']) && $this->isLanguageRedirect($url, $final))
             ) {
                 return ['status' => 'redirect', 'code' => $firstCode] + $base;
             }
@@ -378,6 +425,64 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
     }
 
     /**
+     * Liens d'affiliation courants, reconnus sans réglage : plateformes d'affiliation
+     * (iDevAffiliate, Envato, ShareASale…) et paramètres de suivi dans l'adresse (aff=, ref=…).
+     */
+    private function isAffiliate(string $url): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        $path = strtolower((string) parse_url($url, PHP_URL_PATH));
+
+        $hosts = ['1.envato.market', 'shareasale.com', 'www.shareasale.com', 'click.linksynergy.com', 'www.anrdoezrs.net', 'www.dpbolvw.net', 'www.jdoqocy.com', 'www.kqzyfj.com', 'www.tkqlhce.com'];
+
+        if (\in_array($host, $hosts, true) || preg_match('#(^|\.)idevaffiliate\.com$#', $host)) {
+            return true;
+        }
+
+        if (preg_match('#/(idevaffiliate\.php|affiliates?/)#', $path)) {
+            return true;
+        }
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        foreach (array_keys($query) as $key) {
+            if (\in_array(strtolower((string) $key), ['aff', 'affid', 'aff_id', 'affiliate', 'ref', 'idev_id', 'a_aid', 'partner'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Redirection qui ajoute seulement un code de langue ou index.php à la même adresse,
+     * comme Joomla le fait souvent : /demo/ vers /demo/en/ ou /demo/index.php/en/.
+     */
+    private function isLanguageRedirect(string $url, string $final): bool
+    {
+        $a = parse_url($url);
+        $b = parse_url($final);
+
+        if (preg_replace('#^www\.#', '', strtolower($a['host'] ?? '')) !== preg_replace('#^www\.#', '', strtolower($b['host'] ?? ''))) {
+            return false;
+        }
+
+        $from = rtrim($a['path'] ?? '', '/');
+        $to   = rtrim($b['path'] ?? '', '/');
+
+        // /index.php ajouté ou retiré seul
+        $from = preg_replace('#/index\.php$#i', '', $from);
+
+        if (strpos($to, $from) !== 0) {
+            return false;
+        }
+
+        $rest = substr($to, \strlen($from));
+
+        return (bool) preg_match('#^(/index\.php)?(/[a-z]{2}(-[a-z]{2})?)?$#i', $rest);
+    }
+
+    /**
      * Ignore les différences sans importance : http/https, www, barre finale.
      */
     private function normalise(string $url): string
@@ -404,6 +509,8 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
             CURLOPT_USERAGENT      => $userAgent,
             CURLOPT_ENCODING       => '',
             CURLOPT_SSL_VERIFYPEER => true,
+            // HTTP/1.1 : certains serveurs coupent les flux HTTP/2 des robots (« stream reset »)
+            CURLOPT_HTTP_VERSION   => CURL_HTTP_VERSION_1_1,
             CURLOPT_HTTPHEADER     => [
                 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
                 'Accept-Language: fr-FR,fr;q=0.9,en;q=0.8',
