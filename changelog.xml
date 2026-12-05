@@ -3,6 +3,17 @@
     <changelog>
         <element>linkchecker</element>
         <type>plugin</type>
+        <version>1.4.1</version>
+        <addition>
+            <item>New "Websites that block robots" setting: connection errors on these domains are not reported.</item>
+        </addition>
+        <fix>
+            <item>A server that answers and then cuts the connection (OpenSSL 3 "unexpected eof while reading") is no longer reported as an error.</item>
+        </fix>
+    </changelog>
+    <changelog>
+        <element>linkchecker</element>
+        <type>plugin</type>
         <version>1.4.0</version>
         <addition>
             <item>Retry after a 2-second pause when a link does not answer.</item>

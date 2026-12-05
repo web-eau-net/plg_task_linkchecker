@@ -133,6 +133,14 @@
 				default="401,403,429"
 			/>
 			<field
+				name="blocking_hosts"
+				type="text"
+				label="PLG_TASK_LINKCHECKER_BLOCKING_HOSTS_LABEL"
+				description="PLG_TASK_LINKCHECKER_BLOCKING_HOSTS_DESC"
+				default=""
+				filter="string"
+			/>
+			<field
 				name="builtin_affiliates"
 				type="radio"
 				label="PLG_TASK_LINKCHECKER_BUILTIN_AFFILIATES_LABEL"

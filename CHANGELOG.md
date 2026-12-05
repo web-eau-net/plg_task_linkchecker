@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2026-12-05
+
+- A server that answers and then cuts the connection without closing it properly (OpenSSL 3: "unexpected eof while reading") is no longer reported as an error: its HTTP code is used.
+- New "Websites that block robots" setting: for the domains listed, a connection that is cut or gets no response is not reported. Real HTTP errors (404, 500…) still are.
+
 ## 1.4.0 - 2026-12-02
 
 Fewer false alarms:

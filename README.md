@@ -45,6 +45,7 @@ Updates are then offered through the standard Joomla updater.
 | Report recovered links | Yes | |
 | Tolerated HTTP codes | 401,403,429 | Codes treated as valid, comma separated. |
 | Recognise common affiliate links | Yes | iDevAffiliate, Envato, ShareASale, /affiliate/ paths and tracking parameters (aff=, ref=, idev_id=…). Their redirects are not reported unless they end on a homepage. |
+| Websites that block robots | (empty) | Domains, comma separated, e.g. `balbooa.com`. A connection that is cut or gets no response is not reported for these websites; real HTTP errors still are. |
 | Affiliate links that redirect | (empty) | Domains or URL prefixes that redirect by design, comma separated, e.g. `1.envato.market`. Their redirects are not reported unless they end on a homepage. |
 | Group to notify | Super Users | Every active (not blocked) member of this group gets the private message. |
 | User agent | A desktop browser | Some websites block requests that do not look like a browser. |

@@ -81,6 +81,12 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
             explode(',', (string) ($params->affiliate_domains ?? ''))
         ));
         $options        = [
+            'blocking_hosts'     => array_values(array_filter(array_map(
+                static function ($d) {
+                    return strtolower(trim(preg_replace('#^https?://#i', '', trim($d)), '/ '));
+                },
+                explode(',', (string) ($params->blocking_hosts ?? ''))
+            ))),
             'builtin_affiliates' => (bool) ($params->builtin_affiliates ?? 1),
             'ignore_language'    => (bool) ($params->ignore_language_redirects ?? 1),
             'retry'              => (bool) ($params->retry ?? 1),
@@ -327,6 +333,12 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
             $result = $this->probeOnce($url, $timeout, $userAgent, $tolerated, $shorteners, $options);
         }
 
+        // Site déclaré comme bloquant les robots : une connexion coupée ou sans réponse n'est pas signalée
+        // (les vraies réponses HTTP, 404 ou 500 par exemple, restent signalées)
+        if ($result['status'] === 'error' && $result['code'] === 0 && $this->isBlockingHost($url, $options['blocking_hosts'] ?? [])) {
+            return ['status' => 'ok', 'code' => 0, 'redirect' => '', 'message' => ''];
+        }
+
         return $result;
     }
 
@@ -404,6 +416,24 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
      * Lien d'affiliation qui redirige par nature : l'entrée du réglage peut être un domaine
      * (1.envato.market) ou un début d'adresse (www.hotjoomlatemplates.com/affiliate/).
      */
+    /**
+     * Site déclaré dans le réglage « Sites qui bloquent les robots » (domaine, sous-domaines compris).
+     */
+    private function isBlockingHost(string $url, array $entries): bool
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        foreach ($entries as $entry) {
+            $entry = preg_replace('#/.*$#', '', $entry);
+
+            if ($entry !== '' && ($host === $entry || substr($host, -\strlen('.' . $entry)) === '.' . $entry)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function isShortener(string $url, array $entries): bool
     {
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
@@ -533,7 +563,9 @@ final class LinkChecker extends CMSPlugin implements SubscriberInterface
         unset($ch);
 
         // Erreur 23 = transfert interrompu volontairement par notre WRITEFUNCTION
-        if ($errno && $errno !== 23) {
+        // Erreurs 18 et 56 avec un code HTTP : le serveur a répondu, puis a coupé la connexion sans la fermer
+        // proprement (OpenSSL 3 : « unexpected eof while reading »). Sa réponse compte.
+        if ($errno && $errno !== 23 && !($code > 0 && \in_array($errno, [18, 56], true))) {
             return ['code' => 0, 'redirect' => '', 'message' => mb_substr($error, 0, 255)];
         }
 

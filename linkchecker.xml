@@ -2,12 +2,12 @@
 <extension type="plugin" group="task" method="upgrade">
 	<name>plg_task_linkchecker</name>
 	<author>Daniel - web-eau.net</author>
-	<creationDate>2026-12</creationDate>
+	<creationDate>2026-12-05</creationDate>
 	<copyright>(C) 2026 web-eau.net</copyright>
 	<license>GNU General Public License version 2 or later; see LICENSE.txt</license>
 	<authorUrl>https://www.web-eau.net</authorUrl>
 	<changelogurl>https://raw.githubusercontent.com/web-eau-net/plg_task_linkchecker/main/changelog.xml</changelogurl>
-	<version>1.4.0</version>
+	<version>1.4.1</version>
 	<description>PLG_TASK_LINKCHECKER_XML_DESCRIPTION</description>
 	<namespace path="src">WebEau\Plugin\Task\LinkChecker</namespace>
 	<files>
